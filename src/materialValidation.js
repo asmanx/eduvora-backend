@@ -9,6 +9,10 @@ const MAX_URL_LENGTH = 2048;
 
 const str = (v) => (typeof v === 'string' ? v : '');
 
+// PostgreSQL menghitung karakter per code point (char_length), bukan unit UTF-16.
+const charLength = (s) => [...s].length;
+const hasNul = (s) => s.includes('\u0000');
+
 function fail(fields) {
   throw new ApiError(
     422,
@@ -49,10 +53,14 @@ export function validateCreateMaterial(body = {}) {
   const text = str(body.body).trim();
 
   const fields = {};
-  if (title.length < 2 || title.length > 100) {
+  if (hasNul(title)) {
+    fields.title = 'Judul materi memuat karakter yang tidak diizinkan.';
+  } else if (charLength(title) < 2 || charLength(title) > 100) {
     fields.title = 'Judul materi harus 2-100 karakter.';
   }
-  if (text.length > MAX_MATERIAL_BODY) {
+  if (hasNul(text)) {
+    fields.body = 'Isi materi memuat karakter yang tidak diizinkan.';
+  } else if (charLength(text) > MAX_MATERIAL_BODY) {
     fields.body = `Isi materi maksimal ${MAX_MATERIAL_BODY} karakter.`;
   }
 

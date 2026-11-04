@@ -99,3 +99,38 @@ test('10 link diterima, 11 ditolak, bukan array ditolak', () => {
   gagal({ title: 'Bab 1', links: buat(11) }, 'links');
   gagal({ title: 'Bab 1', links: 'https://example.com' }, 'links');
 });
+// --- Regresi: keselarasan validasi aplikasi dengan PostgreSQL ---
+const EMOJI = '\u{1F600}';
+
+test('judul satu emoji ditolak (1 karakter), dua emoji diterima', () => {
+  gagal({ title: EMOJI }, 'title');
+  assert.equal(
+    validateCreateMaterial({ title: EMOJI.repeat(2) }).title,
+    EMOJI.repeat(2),
+  );
+});
+
+test('judul 100 emoji diterima, 101 ditolak (hitung per karakter Unicode)', () => {
+  assert.equal(
+    [...validateCreateMaterial({ title: EMOJI.repeat(100) }).title].length,
+    100,
+  );
+  gagal({ title: EMOJI.repeat(101) }, 'title');
+});
+
+test('body 5000 emoji diterima, 5001 ditolak', () => {
+  assert.equal(
+    [...validateCreateMaterial({ title: 'Bab 1', body: EMOJI.repeat(5000) }).body]
+      .length,
+    5000,
+  );
+  gagal({ title: 'Bab 1', body: EMOJI.repeat(5001) }, 'body');
+});
+
+test('karakter NUL pada judul ditolak', () => {
+  gagal({ title: 'ab\u0000cd' }, 'title');
+});
+
+test('karakter NUL pada body ditolak', () => {
+  gagal({ title: 'Bab 1', body: 'isi\u0000rusak' }, 'body');
+});
