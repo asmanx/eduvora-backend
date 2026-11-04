@@ -1,4 +1,4 @@
-import { ApiError } from './errors.js';
+﻿import { ApiError } from './errors.js';
 import {
   MAX_ATTACHMENTS_PER_MATERIAL,
   sanitizeDisplayName,
@@ -29,12 +29,14 @@ function checkLink(item) {
   if (raw.length > MAX_URL_LENGTH) {
     return { error: `URL maksimal ${MAX_URL_LENGTH} karakter.` };
   }
+
   let parsed;
   try {
     parsed = new URL(raw);
   } catch {
     return { error: 'URL tidak valid.' };
   }
+
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     return { error: 'URL harus diawali http:// atau https://.' };
   }
@@ -44,20 +46,33 @@ function checkLink(item) {
   if (parsed.href.length > MAX_URL_LENGTH) {
     return { error: `URL maksimal ${MAX_URL_LENGTH} karakter.` };
   }
-  const name = sanitizeDisplayName(str(item.name).trim() || parsed.hostname);
+
+  const name = sanitizeDisplayName(
+    str(item?.name).trim() || parsed.hostname,
+  );
+
   return { link: { url: parsed.href, name } };
 }
 
 export function validateCreateMaterial(body = {}) {
-  const title = str(body.title).trim().replace(/\s+/g, ' ');
-  const text = str(body.body).trim();
+  const input =
+    body !== null &&
+    typeof body === 'object' &&
+    !Array.isArray(body)
+      ? body
+      : {};
+
+  const title = str(input.title).trim().replace(/\s+/g, ' ');
+  const text = str(input.body).trim();
 
   const fields = {};
+
   if (hasNul(title)) {
     fields.title = 'Judul materi memuat karakter yang tidak diizinkan.';
   } else if (charLength(title) < 2 || charLength(title) > 100) {
     fields.title = 'Judul materi harus 2-100 karakter.';
   }
+
   if (hasNul(text)) {
     fields.body = 'Isi materi memuat karakter yang tidak diizinkan.';
   } else if (charLength(text) > MAX_MATERIAL_BODY) {
@@ -65,23 +80,27 @@ export function validateCreateMaterial(body = {}) {
   }
 
   const links = [];
-  if (body.links !== undefined) {
-    if (!Array.isArray(body.links)) {
+
+  if (input.links !== undefined) {
+    if (!Array.isArray(input.links)) {
       fields.links = 'Daftar link harus berupa array.';
-    } else if (body.links.length > MAX_ATTACHMENTS_PER_MATERIAL) {
+    } else if (input.links.length > MAX_ATTACHMENTS_PER_MATERIAL) {
       fields.links = `Maksimal ${MAX_ATTACHMENTS_PER_MATERIAL} lampiran per materi.`;
     } else {
-      for (const [i, item] of body.links.entries()) {
+      for (const [i, item] of input.links.entries()) {
         const result = checkLink(item);
+
         if (result.error) {
           fields.links = `Link ke-${i + 1}: ${result.error}`;
           break;
         }
+
         links.push(result.link);
       }
     }
   }
 
   if (Object.keys(fields).length > 0) fail(fields);
+
   return { title, body: text || null, links };
 }
