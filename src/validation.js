@@ -53,3 +53,24 @@ export function validateLogin(body = {}) {
   if (Object.keys(fields).length > 0) fail(fields);
   return { username, password };
 }
+export function validateCreateClass(body = {}) {
+  const name = str(body.name).trim().replace(/\s+/g, ' ');
+  const description = str(body.description).trim();
+
+  const fields = {};
+  if (name.length < 2 || name.length > 60) {
+    fields.name = 'Nama kelas harus 2-60 karakter.';
+  }
+  if (description.length > 200) {
+    fields.description = 'Deskripsi maksimal 200 karakter.';
+  }
+
+  if (Object.keys(fields).length > 0) fail(fields);
+  return { name, description: description || null };
+}
+
+export function validateJoinCode(body = {}) {
+  const joinCode = str(body.joinCode).trim().toUpperCase();
+  if (!joinCode) fail({ joinCode: 'Kode kelas wajib diisi.' });
+  return { joinCode };
+}
