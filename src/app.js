@@ -4,6 +4,7 @@ import express from 'express';
 import { errorHandler } from './errors.js';
 import { authRouter } from './routes/auth.js';
 import { classesRouter } from './routes/classes.js';
+import { materialsRouter } from './routes/materials.js';
 
 export const app = express();
 
@@ -13,6 +14,7 @@ app.use(express.json({ limit: '100kb' }));
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 app.use('/api/auth', authRouter);
+app.use('/api/classes', materialsRouter);
 app.use('/api/classes', classesRouter);
 
 app.use((req, res) =>
