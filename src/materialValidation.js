@@ -1,0 +1,79 @@
+import { ApiError } from './errors.js';
+import {
+  MAX_ATTACHMENTS_PER_MATERIAL,
+  sanitizeDisplayName,
+} from './uploadPolicy.js';
+
+export const MAX_MATERIAL_BODY = 5000;
+const MAX_URL_LENGTH = 2048;
+
+const str = (v) => (typeof v === 'string' ? v : '');
+
+function fail(fields) {
+  throw new ApiError(
+    422,
+    'VALIDATION_ERROR',
+    Object.values(fields)[0],
+    fields,
+  );
+}
+
+// Mengembalikan { link } jika valid, atau { error } berisi pesan untuk pengguna.
+function checkLink(item) {
+  const raw = str(item?.url).trim();
+  if (!raw) return { error: 'URL wajib diisi.' };
+  if (raw.length > MAX_URL_LENGTH) {
+    return { error: `URL maksimal ${MAX_URL_LENGTH} karakter.` };
+  }
+  let parsed;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return { error: 'URL tidak valid.' };
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return { error: 'URL harus diawali http:// atau https://.' };
+  }
+  if (parsed.username || parsed.password) {
+    return { error: 'URL tidak boleh memuat username atau password.' };
+  }
+  if (parsed.href.length > MAX_URL_LENGTH) {
+    return { error: `URL maksimal ${MAX_URL_LENGTH} karakter.` };
+  }
+  const name = sanitizeDisplayName(str(item.name).trim() || parsed.hostname);
+  return { link: { url: parsed.href, name } };
+}
+
+export function validateCreateMaterial(body = {}) {
+  const title = str(body.title).trim().replace(/\s+/g, ' ');
+  const text = str(body.body).trim();
+
+  const fields = {};
+  if (title.length < 2 || title.length > 100) {
+    fields.title = 'Judul materi harus 2-100 karakter.';
+  }
+  if (text.length > MAX_MATERIAL_BODY) {
+    fields.body = `Isi materi maksimal ${MAX_MATERIAL_BODY} karakter.`;
+  }
+
+  const links = [];
+  if (body.links !== undefined) {
+    if (!Array.isArray(body.links)) {
+      fields.links = 'Daftar link harus berupa array.';
+    } else if (body.links.length > MAX_ATTACHMENTS_PER_MATERIAL) {
+      fields.links = `Maksimal ${MAX_ATTACHMENTS_PER_MATERIAL} lampiran per materi.`;
+    } else {
+      for (const [i, item] of body.links.entries()) {
+        const result = checkLink(item);
+        if (result.error) {
+          fields.links = `Link ke-${i + 1}: ${result.error}`;
+          break;
+        }
+        links.push(result.link);
+      }
+    }
+  }
+
+  if (Object.keys(fields).length > 0) fail(fields);
+  return { title, body: text || null, links };
+}
