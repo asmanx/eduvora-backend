@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { validateCreateMaterial } from '../src/materialValidation.js';
 
-test('body null menghasilkan VALIDATION_ERROR 422, bukan SERVER_ERROR', () => {
+test('body null menghasilkan VALIDATION_ERROR 422', () => {
   assert.throws(
     () => validateCreateMaterial(null),
     (err) => {
@@ -15,7 +15,19 @@ test('body null menghasilkan VALIDATION_ERROR 422, bukan SERVER_ERROR', () => {
   );
 });
 
-test('elemen link null menghasilkan VALIDATION_ERROR 422, bukan SERVER_ERROR', () => {
+test('body array menghasilkan VALIDATION_ERROR 422', () => {
+  assert.throws(
+    () => validateCreateMaterial([]),
+    (err) => {
+      assert.equal(err.status, 422);
+      assert.equal(err.code, 'VALIDATION_ERROR');
+      assert.ok(err.fields?.title);
+      return true;
+    },
+  );
+});
+
+test('elemen link null menghasilkan VALIDATION_ERROR 422', () => {
   assert.throws(
     () => validateCreateMaterial({
       title: 'Materi valid',
