@@ -23,7 +23,7 @@ export async function authenticate(req, res, next) {
   }
 
   const { rows } = await pool.query(
-    'SELECT id, username, display_name, role FROM users WHERE id = $1',
+    'SELECT id, username, display_name, role, avatar_key, avatar_mime FROM users WHERE id = $1',
     [payload.sub],
   );
   if (rows.length === 0) {

@@ -1,7 +1,8 @@
-import { Readable } from 'node:stream';
+﻿import { Readable } from 'node:stream';
 
 import multer from 'multer';
 
+import { ApiError } from './errors.js';
 import {
   checkFileType,
   checkSize,
@@ -10,14 +11,15 @@ import {
   SNIFF_BYTES,
 } from './uploadPolicy.js';
 
-// Membaca byte awal, memeriksa jenis file, lalu menyimpan ke storage sambil
-// menghitung ukuran. Jika gagal di tengah jalan, storage.save menghapus file
-// parsial, dan error diteruskan ke multer.
-async function simpan({ storage, newKey }, file) {
+async function simpan(
+  { storage, newKey, maxFileBytes, allowedMimes },
+  file,
+) {
   const iterator = file.stream[Symbol.asyncIterator]();
   const chunks = [];
   let length = 0;
   let ended = false;
+
   while (length < SNIFF_BYTES) {
     const { value, done } = await iterator.next();
     if (done) {
@@ -27,8 +29,9 @@ async function simpan({ storage, newKey }, file) {
     chunks.push(value);
     length += value.length;
   }
+
   const head = Buffer.concat(chunks);
-  if (head.length === 0) checkSize('dokumen', 0); // melempar 422: file kosong
+  if (head.length === 0) checkSize('dokumen', 0);
 
   const type = checkFileType({
     originalName: file.originalname,
@@ -36,15 +39,37 @@ async function simpan({ storage, newKey }, file) {
     head,
   });
 
+  if (allowedMimes && !allowedMimes.includes(type.mime)) {
+    throw new ApiError(
+      422,
+      'INVALID_FILE_TYPE',
+      'Format foto harus JPG, JPEG, atau PNG.',
+      { avatar: 'Format foto harus JPG, JPEG, atau PNG.' },
+    );
+  }
+
   let total = 0;
+
   const hitung = (chunk) => {
     total += chunk.length;
-    checkSize(type.category, total); // melempar 413 begitu melewati batas
+
+    if (maxFileBytes && total > maxFileBytes) {
+      throw new ApiError(
+        413,
+        'FILE_TOO_LARGE',
+        'Ukuran foto maksimal 5 MB.',
+        { avatar: 'Ukuran foto maksimal 5 MB.' },
+      );
+    }
+
+    checkSize(type.category, total);
     return chunk;
   };
+
   async function* isi() {
     for (const chunk of chunks) yield hitung(chunk);
     if (ended) return;
+
     while (true) {
       const { value, done } = await iterator.next();
       if (done) return;
@@ -53,7 +78,11 @@ async function simpan({ storage, newKey }, file) {
   }
 
   const storageKey = newKey();
-  const { size } = await storage.save(storageKey, Readable.from(isi()));
+  const { size } = await storage.save(
+    storageKey,
+    Readable.from(isi()),
+  );
+
   return {
     storageKey,
     size,
@@ -74,25 +103,45 @@ function createEngine(deps) {
         },
       );
     },
+
     _removeFile(req, file, cb) {
-      deps.storage.remove(file.storageKey).then(() => cb(null), cb);
+      deps.storage.remove(file.storageKey).then(
+        () => cb(null),
+        cb,
+      );
     },
   };
 }
 
 /**
- * Middleware unggahan: field "files", maksimal 10 file. Hasilnya di req.files,
- * tiap item berisi storageKey, size, detectedMime, category, dan originalname.
+ * Default: upload materi melalui field "files", maksimal 10 file.
+ * Opsi single dan batas khusus dipakai untuk upload avatar.
  */
-export function createUpload({ storage, newKey }) {
+export function createUpload({
+  storage,
+  newKey,
+  fieldName = 'files',
+  maxFiles = MAX_ATTACHMENTS_PER_MATERIAL,
+  maxFileBytes = MAX_UPLOAD_BYTES,
+  allowedMimes = null,
+  single = false,
+}) {
   const instance = multer({
-    storage: createEngine({ storage, newKey }),
+    storage: createEngine({
+      storage,
+      newKey,
+      maxFileBytes,
+      allowedMimes,
+    }),
     limits: {
-      fileSize: MAX_UPLOAD_BYTES,
-      files: MAX_ATTACHMENTS_PER_MATERIAL,
+      fileSize: maxFileBytes,
+      files: maxFiles,
       fields: 10,
       fieldSize: 10 * 1024,
     },
   });
-  return instance.array('files', MAX_ATTACHMENTS_PER_MATERIAL);
+
+  return single
+    ? instance.single(fieldName)
+    : instance.array(fieldName, maxFiles);
 }
