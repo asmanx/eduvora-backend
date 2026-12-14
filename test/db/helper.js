@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 // Pengaman 1: paksa database tes SEBELUM db.js/config.js dimuat.
 // dotenv tidak menimpa variabel yang sudah ada, jadi nilai ini menang atas .env.
 process.env.DB_NAME = 'eduvora_test';
+process.env.UPLOAD_DIR = 'uploads_test';
 
 const { pool } = await import('../../src/db.js');
 export { pool };
@@ -12,6 +13,13 @@ const MIGRASI_WAJIB = [
   '001_create_users.sql',
   '002_create_classes.sql',
   '003_create_materials.sql',
+  '004_create_student_notes.sql',
+  '005_create_student_flashcards.sql',
+  '006_create_student_material_progress.sql',
+  '007_add_user_avatar.sql',
+  '008_create_class_announcements.sql',
+  '009_create_class_schedules.sql',
+  '010_create_assessments.sql',
 ];
 
 /** Pengaman 2 dan 3: dipanggil sebelum tes menulis apa pun. */

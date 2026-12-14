@@ -19,6 +19,13 @@ export function toMaterial(row, attachments = []) {
     title: row.title,
     body: row.body,
     createdAt: row.created_at,
+    progress: row.progress_status
+      ? {
+          status: row.progress_status,
+          startedAt: row.progress_started_at,
+          completedAt: row.progress_completed_at,
+        }
+      : null,
     attachments: attachments.map(toAttachment),
   };
 }
